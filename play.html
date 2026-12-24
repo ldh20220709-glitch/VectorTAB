@@ -3557,18 +3557,21 @@ function ballHit(p,lv){
   pick.forEach(d=>d.classList.add('on'));
 }
 
-/* 当前行放在视口第二行，上面留着谱面上的上一行（用户 2026-11-07：「可以反复对比着看上一行」，取代 11-01 的钉在第一行）：
-   滚动目标只由上一行的 offsetTop 决定，不看视口高度，底栏收放只改下面的空间，谱面纹丝不动（11-01「上面固定住」仍有效）。
-   屏幕矮到两行放不下时（手机横屏）才往下让，当前行总要看全。
-   快到谱尾时 scrollHeight 不够把末行顶上去，就在谱面底下临时垫一截（padTail），垫多少算多少；回到顶端清掉。 */
+/* 整页优先预览下一行。上、中、下三行能完整显示时才保留上一行。
+   按实际行高和行距判断，末行沿用最后三行的容量。 */
 let padTail=0;
 function padB(v){ v=Math.max(0,Math.round(v)); if(v===padTail) return; padTail=v; paper.style.marginBottom=v?v+'px':''; }
 function follow(dt){
   if(ribbon||!PL.length) return;
   const i=at(pos).i, r=prows[PL[i].row], vh=stage.clientHeight;
   if(!playing && pos<=0){ padB(0); sy=0; stage.scrollTop=0; written=0; return; }  /* 未播放时停在顶端看标题 */
-  const pr=prows[PL[i].row-1]||r;
-  let want=Math.max(pr.offsetTop, Math.min(r.offsetTop, r.offsetTop+r.offsetHeight+16-vh)) - 8;
+  const row=PL[i].row, prev=prows[row-1], next=prows[row+1];
+  const first=next ? prev : prows[row-2];
+  const bottom=(next||r).offsetTop+(next||r).offsetHeight;
+  const top=first && bottom-first.offsetTop<=vh ? prev.offsetTop : r.offsetTop;
+  // 刚好放得下时缩小顶部留白，避免下一行底部被切掉。
+  const end=bottom-top<=vh ? bottom : r.offsetTop+r.offsetHeight;
+  let want=top-Math.min(8,Math.max(0,vh-(end-top)));
   const H0=stage.scrollHeight-padTail;                /* 不含垫底的真实内容高 */
   padB(Math.max(padTail, want+vh-H0));                /* 只增不减：播放中缩回去会让谱面跳 */
   want=Math.max(0, Math.min(stage.scrollHeight-stage.clientHeight, want));
